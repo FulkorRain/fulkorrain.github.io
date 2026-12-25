@@ -1,4 +1,5 @@
 import JSZip from "jszip";
+import { CREATORS, Creator, isCreator, loadSettings } from "../../settings-store";
 
 function clean(text: string): string {
     return encodeURIComponent(text.replace(/\/+/g, ""));
@@ -10,7 +11,15 @@ export const ghrepo = clean(urlParams.get("r") || "");
 export const ghbranch = clean(urlParams.get("b") || "");
 export const savecount = parseInt(urlParams.get("saves")) || 5;
 
-export const ocrepo = `github://${ghuser || "FulkorRain"}/${ghrepo || "origin-creator-schemas"}/${ghbranch || "main"}`;
+const linked = ["u", "r", "b"].some(k => urlParams.has(k));
+const saved = loadSettings().creator;
+const preset = CREATORS[!linked && isCreator(saved) ? saved : "origins"];
+
+export const ocrepo = `github://${ghuser || preset.user}/${ghrepo || preset.repo}/${ghbranch || preset.branch}`;
+
+export const activeCreator: Creator | "custom" = (Object.keys(CREATORS) as Creator[]).find(
+    k => ocrepo == `github://${CREATORS[k].user}/${CREATORS[k].repo}/${CREATORS[k].branch}`
+) ?? "custom";
 export const flowrepo = `github://${ghuser || "mathgeniuszach"}/${ghrepo || "origins-flow-help"}/${ghbranch || "main"}`;
 
 const MAX_TRIES = 3;
@@ -59,4 +68,4 @@ export async function fetchZip(url: string): Promise<JSZipFolder> {
     const zip = await JSZip.loadAsync(zfile.blob());
     const fpath = Object.keys(zip.files)[0];
     return zip.folder(fpath.substring(0, fpath.indexOf("/")+1)) as JSZipFolder;
-}
+}

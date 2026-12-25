@@ -1,9 +1,22 @@
 export const SETTINGS_KEY = "oc-settings";
 
+export type Creator = "origins" | "overgrown" | "genshin";
+
+export const CREATORS: Record<Creator, {label: string, user: string, repo: string, branch: string}> = {
+    origins: {label: "Origins", user: "FulkorRain", repo: "origin-creator-schemas", branch: "main"},
+    overgrown: {label: "Overgrown Origins", user: "BlasterM5", repo: "origin-creator-schemas", branch: "0vergrown"},
+    genshin: {label: "Genshin Origins", user: "FulkorRain", repo: "genshin-overgrown-schema", branch: "main"},
+};
+
+export function isCreator(v: unknown): v is Creator {
+    return typeof v == "string" && v in CREATORS;
+}
+
 export type CustomSection = { label: string; items: string[] };
 
 export type Settings = {
     accent?: string;
+    creator?: Creator;
     defaultFormat?: number;
     macros?: Record<string, number>;
     helpers?: Record<string, CustomSection[]>;
@@ -62,6 +75,8 @@ export function parseSettings(text: string): { settings: Settings; skipped: numb
 
     if (data.accent == "blue" || data.accent == "purple") settings.accent = data.accent;
 
+    if (isCreator(data.creator)) settings.creator = data.creator;
+
     if (isPackFormat(data.defaultFormat)) settings.defaultFormat = data.defaultFormat;
 
     if (data.macros && typeof data.macros == "object" && !Array.isArray(data.macros)) {
@@ -96,6 +111,7 @@ export function parseSettings(text: string): { settings: Settings; skipped: numb
 export function mergeSettings(base: Settings, incoming: Settings): Settings {
     const out: Settings = { ...base, helpers: { ...(base.helpers ?? {}) } };
     if (incoming.accent) out.accent = incoming.accent;
+    if (incoming.creator) out.creator = incoming.creator;
     if (incoming.defaultFormat) out.defaultFormat = incoming.defaultFormat;
     if (incoming.macros) out.macros = { ...(base.macros ?? {}), ...incoming.macros };
 

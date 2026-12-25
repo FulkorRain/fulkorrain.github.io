@@ -7,6 +7,7 @@ import { PROJECT, save, updateName } from "../projects";
 import { resolve } from "./build";
 import { JSONED } from "./global";
 import { get, set, has } from "./wrapper";
+import { checkFulkorImport } from "../schema-check";
 
 export async function extract(zip: JSZip, updateMetadata: boolean = true, includeAssets: boolean = true, renameMergeConflicts: boolean = true) {
     block();
@@ -94,6 +95,8 @@ export async function extract(zip: JSZip, updateMetadata: boolean = true, includ
 
     const pid = get(pmeta, "id");
 
+    let fulkor = false;
+
     // Load and merge content
     for (let [file, filedata] of Object.entries(zip.files)) {
         // Normalize incorrectly formatted zips
@@ -147,6 +150,7 @@ export async function extract(zip: JSZip, updateMetadata: boolean = true, includ
 
         // Read the file
         let o = await encodeRawFiledata(await filedata.async("uint8array"), ext);
+        if (typeof o == "string" && o.includes("fulkor_lib")) fulkor = true;
         try {
             o = JSON.parse(o, (k, v) => {
                 // Replace namespace with 0:
@@ -175,6 +179,7 @@ export async function extract(zip: JSZip, updateMetadata: boolean = true, includ
     save();
     refresh();
     unblock();
+    if (fulkor) checkFulkorImport();
 }
 
 async function loadFiledata(data: any, type: string, folders: string[], key: string, root: string) {

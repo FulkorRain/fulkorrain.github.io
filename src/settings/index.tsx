@@ -1,6 +1,6 @@
 import { PACK_VERSIONS, FALLBACK_FORMAT, isPackFormat } from "../pack-versions";
 import { MACROS, macroNumber } from "../macros";
-import { loadSettings, saveSettings, exportSettings, parseSettings, mergeSettings, ID_PATTERN, FREE_TEXT_HELPERS, CustomSection, Settings } from "../settings-store";
+import { loadSettings, saveSettings, exportSettings, parseSettings, mergeSettings, CREATORS, isCreator, Creator, ID_PATTERN, FREE_TEXT_HELPERS, CustomSection, Settings } from "../settings-store";
 
 let settings: Settings = loadSettings();
 const root = document.getElementById("settings");
@@ -59,6 +59,19 @@ const accentSelect = dropdown([["purple", "Purple"], ["blue", "Blue (classic)"]]
 });
 
 row("Site colours", "Switch site theme between the purple theme and blue.", accentSelect);
+
+heading("Creator");
+
+const creatorSelect = dropdown(
+    (Object.keys(CREATORS) as Creator[]).map(k => [k, CREATORS[k].label] as [string, string]),
+    isCreator(settings.creator) ? settings.creator : "origins",
+    (v) => {
+        if (isCreator(v)) settings.creator = v;
+        saveSettings(settings);
+    }
+);
+
+row("Schema", "Which schema the creator loads when the link doesn't name one. Applies the next time the creator loads. Links with u, r or b always win.", creatorSelect);
 
 heading("New datapack");
 
@@ -308,6 +321,7 @@ fileInput.onchange = async () => {
     settings = replace ? result.settings : mergeSettings(settings, result.settings);
     saveSettings(settings);
     accentSelect.value = settings.accent == "blue" ? "blue" : "purple";
+    creatorSelect.value = isCreator(settings.creator) ? settings.creator : "origins";
     formatSelect.value = String(isPackFormat(settings.defaultFormat) ? settings.defaultFormat : FALLBACK_FORMAT);
     for (const macro of MACROS) macroSelects.get(macro.id).value = String(macroNumber(settings.macros, macro.id));
     applyAccent(settings.accent);
