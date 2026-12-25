@@ -71,7 +71,7 @@ const creatorSelect = dropdown(
     }
 );
 
-row("Schema", "Which schema the creator loads when the link doesn't name one. Applies the next time the creator loads. Links with u, r or b always win.", creatorSelect);
+row("Schema", "Which schema the creator loads when the link doesn't name one. Applies the next time the creator loads.", creatorSelect);
 
 heading("New datapack");
 
