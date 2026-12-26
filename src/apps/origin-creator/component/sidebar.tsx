@@ -259,7 +259,7 @@ function* scan(data: {[k: string]: any}): Iterable<string> {
             if (/^[a-z0-9_.-]+:([a-z0-9_.-]+\/)*[a-z0-9_.-]+$/.test(v)) {
                 yield v;
             }
-        } else if (typeof v == "object") {
+        } else if (v && typeof v == "object") {
             for (const i of scan(v)) yield i;
         }
     }
