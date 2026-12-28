@@ -1,6 +1,7 @@
 import { loadSettings } from "../../settings-store";
 import { MACROS, macroNumber } from "../../macros";
 import { PROJECT } from "./projects";
+import { defaultsState } from "./editor/defaults";
 
 let selectAll = false;
 let nextField = false;
@@ -9,6 +10,10 @@ const actions: Record<string, () => void> = {
     selectall() {
         selectAll = !selectAll;
         PROJECT.showSnack(`Select all on click: ${selectAll ? "on" : "off"}`);
+    },
+    writedefaults() {
+        defaultsState.write = !defaultsState.write;
+        PROJECT.showSnack(`Write default values: ${defaultsState.write ? "on" : "off"}`);
     },
     nextfield() {
         nextField = !nextField;

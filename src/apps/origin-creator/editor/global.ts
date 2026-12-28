@@ -5,6 +5,7 @@ import { Schema, MSchema } from "./editor";
 import { updatePanels, findSchema, load } from "./load";
 import { OMap, set, get, del, has, simplify, keys } from "./wrapper";
 import { setShown } from "./truncate";
+import { omitDefaults } from "./defaults";
 
 import "./api";
 
@@ -104,6 +105,10 @@ export const JSONED = {
             // Because empty strings are barely ever useful to us, if a field is empty we actually delete it instead of storing it
             if (tval === "" || y === false && tval === false) tval = undefined;
         }
+        const dd = target.getAttribute("data-d");
+        if (dd !== null && tval !== undefined && omitDefaults(id) && !Array.isArray(d) && !target.closest(".nlist") && !target.closest(".field")?.hasAttribute("data-req")) {
+            if (target.tagName == "SELECT" ? val === dd : typeof tval == "number" ? tval === Number(dd) : String(tval) === dd) tval = undefined;
+        }
 
         if (Array.isArray(d) && tval === undefined) tval = "";
         set(d, k, tval);
@@ -132,7 +137,7 @@ export const JSONED = {
         const [d, k] = JSONED.findData(target, PROJECT.aid);
         const parent = target.parentElement;
 
-        if (has(d, k)) {
+        if (target.querySelector("p.bi")?.classList.contains("bi-dash") ?? has(d, k)) {
             // The object is on, so turn it off
 
             // remove the object from it's parent
@@ -414,7 +419,7 @@ export const JSONED = {
 
         const defload_c = defload ?? "0";
 
-        if (force ?? has(d, k)) {
+        if (force ?? (target.querySelector("p.bi")?.classList.contains("bi-dash") ?? has(d, k))) {
             // The object is on, so turn it off
 
             // remove the object from it's parent

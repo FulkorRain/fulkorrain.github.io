@@ -19,7 +19,7 @@ import { del, get, set } from "./editor/wrapper";
 import { expand } from "./editor/build";
 
 import { fetchZip, ocrepo } from "./params";
-import { updatePanels } from "./editor/load";
+import { updatePanels, updateRequired } from "./editor/load";
 import { resetTruncation } from "./editor/truncate";
 import { oc } from "./editor/api";
 
@@ -157,6 +157,7 @@ export function update(andsave: boolean = true, forceRaw: boolean = false) {
             window["ace_rawr"].setValue(JSON.stringify(data, null, 4), -1);
         }
     }
+    updateRequired();
     if (andsave) {
         fixBarry();
         if (PROJECT.changeTree) PROJECT.changeTree.record();
@@ -210,6 +211,8 @@ window.addEventListener("DOMContentLoaded", async () => {
         oc.print(`Loading schemas (v${dir.$}) from:\n`+ocrepo);
         console.log(`Loading schemas (v${dir.$})`);
         delete dir.$;
+        const dirRules = dir.rules;
+        delete dir.rules;
 
         const wdiv = $("#workspace > div");
 
@@ -223,6 +226,7 @@ window.addEventListener("DOMContentLoaded", async () => {
                 // Download schema from online
                 const schema = (await schemas.file(`${ver}/${name}.yaml`).async("text"));
                 JSONED.schemas[id] = loadYaml(schema, {schema: JSON_SCHEMA});
+                if (dirRules !== undefined && JSONED.schemas[id] && JSONED.schemas[id].rules === undefined) JSONED.schemas[id].rules = dirRules;
             }))
         ));
 
@@ -260,14 +264,21 @@ window.addEventListener("DOMContentLoaded", async () => {
         const resolvedLinks: {[key: string]: string} = {};
         function fixLinks(html: string, stack: string[] = []): string {
             return html.replace(/<@(.*?)@(.*?)>/g, (_, id, link) => {
-                const suffix = "-link-" + unescape(link);
+                let suffix = "-link-" + unescape(link);
 
                 let key: string;
                 const [file, sver] = id.split("-");
-                let ver = parseInt(sver);
-                do {
-                    key = `${file}-${ver}${suffix}`;
-                } while (!(key in JSONED.htmls) && --ver > 0);
+                const find = () => {
+                    let ver = parseInt(sver);
+                    do {
+                        key = `${file}-${ver}${suffix}`;
+                    } while (!(key in JSONED.htmls) && --ver > 0);
+                };
+                find();
+                if (!(key in JSONED.htmls) && suffix.endsWith("!u")) {
+                    suffix = suffix.slice(0, -2);
+                    find();
+                }
 
                 if (!(key in JSONED.htmls)) throw Error(`Unknown link "${unescape(`${id}@${link}`)}"`);
                 if (stack.includes(key)) throw Error(`infinite illegal recursive loop in link "${unescape([...stack, key].join(" -> "))}".`);

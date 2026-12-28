@@ -1,9 +1,10 @@
 import { PROJECT } from "../projects";
-import { regescape, resolve } from "./build";
+import { regescape, resolve, enumDefault } from "./build";
 import { ISchema } from "./editor";
 import { JSONED, traceItem } from "./global";
 import { get, set, OMap, del, keys, has } from "./wrapper";
 import { truncNotice, visibleCount } from "./truncate";
+import { omitDefaults } from "./defaults";
 
 let measureCtx: CanvasRenderingContext2D | null = null;
 const labelWidths = new Map<string, number>();
@@ -21,7 +22,44 @@ function labelWidth(text: string): number {
     return w;
 }
 
+function peek(el: HTMLElement): any {
+    const path = traceItem(el, PROJECT.aid);
+    let d = PROJECT.parent;
+
+    for (let i = path.length - 1; i >= 1; i--) {
+        const [type, k] = path[i];
+        if (type == "or") {
+            path[i-1][1] = k;
+            continue;
+        } else if (type == "more") {
+            continue;
+        }
+
+        if (d === undefined || d === null || typeof d != "object") return undefined;
+        if (!Array.isArray(d) && !has(d, k)) return undefined;
+        d = get(d, k);
+    }
+
+    if (d === undefined || d === null || typeof d != "object") return undefined;
+    return get(d, path[0][1]);
+}
+
+export function updateRequired() {
+    document.querySelectorAll(".field[data-req]").forEach((el: HTMLElement) => {
+        let blank = false;
+        try {
+            const v = peek(el);
+            blank = v === undefined || v === null || v === "" || (Array.isArray(v) && v.length == 0);
+        } catch (err) {}
+
+        if (blank) el.setAttribute("data-req", "blank");
+        else el.setAttribute("data-req", "");
+    });
+}
+
 export function updatePanels() {
+    updateRequired();
+
     // Darken panels
     document.querySelectorAll("section .panel").forEach(el => {
         const close = el.parentElement.closest(".panel, .panel-dark");
@@ -531,8 +569,9 @@ function loadInner(id: string, p: any, k: string | number, elem: HTMLElement, sc
             const enumF = s.enum.filter((v) => !(typeof v == "string" && v[0] == "$"));
             if (v === undefined) {
                 if (!s.unspec) {
-                    v = enumF[s.default ?? 0];
-                    set(p, k, v);
+                    v = enumF[enumDefault(s)];
+                    const keep = !omitDefaults(id) || s.default === undefined || s.more || (s as any).required || Array.isArray(p) || elem.closest(".nlist");
+                    if (keep) set(p, k, v);
                 }
             } else if (!enumF.includes(v)) {
                 if (!s.norepr && v.includes(":")) {
@@ -545,7 +584,7 @@ function loadInner(id: string, p: any, k: string | number, elem: HTMLElement, sc
                 if (s.convert && v in s.convert) {
                     v = s.convert[v];
                 } else if (!enumF.includes(v)) {
-                    v = enumF[s.default ?? 0];
+                    v = enumF[enumDefault(s)];
                 }
                 set(p, k, v);
             }
@@ -560,7 +599,8 @@ function loadInner(id: string, p: any, k: string | number, elem: HTMLElement, sc
             break;
 
         default: {
-            if (v === undefined) {
+            const omit = omitDefaults(id) && !(s as any).required && !Array.isArray(p) && !elem.closest(".nlist");
+            if (v === undefined && !omit) {
                 v = (s as any).default;
                 set(p, k, v);
             }
@@ -574,13 +614,13 @@ function loadInner(id: string, p: any, k: string | number, elem: HTMLElement, sc
                         input.checked = v;
                     } else {
                         del(p, k);
-                        input.checked = false;
+                        input.checked = omit && (s as any).default === true;
                     }
                     break;
                 case "string":
                     if (typeof v == "string") {
                         if (s.allow) v = v.replace(new RegExp(`[^${regescape(s.allow)}]+`, "g"), "");
-                        if (!v.trim()) v = s.default || "";
+                        if (!v.trim()) v = omit ? "" : s.default || "";
                         input.value = v;
                         set(p, k, v);
                     } else {

@@ -52,7 +52,7 @@ export type SEnum = {
     more?: {[key: string]: {[field: string]: ISchema}}
     ns?: string
     norepr?: boolean
-    default?: number
+    default?: number | string | boolean
     unspec?: boolean
     convert?: {[key: string]: string}
     talias?: {[more: string]: {[field: string]: string}} // Precalculated
@@ -112,6 +112,7 @@ export type SExtra = ISchema & {
 }
 
 export type Schema = ISchema & {
+    rules?: number
     links?: {[key: string]: ISchema}
 }
 
@@ -142,6 +143,9 @@ export class Editor {
         // Build all htmls so we can use them
         for (const [link, data] of Object.entries(schema.links ?? {})) {
             JSONED.htmls[id + "-link-" + link] = build(data, id);
+            if ((schema.rules ?? 0) >= 2 && ((data as any).type == "enum" || (data as any).type == "or" || "enum" in data || "or" in data)) {
+                JSONED.htmls[id + "-link-" + link + "!u"] = build({...data, unspec: true} as ISchema, id);
+            }
         }
         JSONED.htmls[id + "-root"] = build(schema, id);
 

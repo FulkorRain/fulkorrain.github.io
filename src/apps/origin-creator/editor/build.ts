@@ -4,6 +4,20 @@ import { PROJECT } from "../projects";
 import { Schema, ISchema, SList, SGeneral } from "./editor";
 import { JSONED } from "./global";
 import { helperButton } from "./helpers";
+import { rules3 } from "./defaults";
+
+export function enumDefault(s: any): number {
+    const d = s.default;
+    if (d === undefined || d === null) return 0;
+    if (typeof d == "number") return d;
+    const list = (s.enum as any[]).filter((v) => !(typeof v == "string" && v[0] == "$"));
+    const i = list.findIndex((v) => typeof d == "boolean" ? v === d : String(v) === d);
+    if (i < 0) {
+        console.error("Enum default " + JSON.stringify(d) + " matches no option" + (s.key ? " in " + s.key : ""), s.enum);
+        return 0;
+    }
+    return i;
+}
 
 export function regescape(s: string) {
     return s.replace(/\\/g, "\\\\").replace(/\]/g, "\\]").replace(/\//g, "\\/");
@@ -65,6 +79,32 @@ function buildList(s: SList & SGeneral, id: string, show: boolean = false, named
     }
 }
 
+function markUnspec(id: string, props: {[key: string]: ISchema} | undefined) {
+    if (!props || (JSONED.schemas[id]?.rules ?? 0) < 2) return;
+    for (const [key, p] of Object.entries(props) as [string, any][]) {
+        if (!p || typeof p != "object") continue;
+        let t = p;
+        let tid = id;
+        let ok = true;
+        const seen = [];
+        while (ok && "link" in t) {
+            if (t.id) tid = t.id;
+            if (!tid.split("-")[1]) tid += "-" + id.split("-")[1];
+            try { t = locateLink(t.link, tid); } catch { ok = false; }
+            if (seen.includes(t)) ok = false;
+            seen.push(t);
+        }
+        if (!ok) continue;
+        const isEnum = t.type == "enum" || (!t.type && "enum" in t);
+        const isOr = t.type == "or" || (!t.type && "or" in t);
+        if (!isEnum && !isOr) continue;
+        if (isEnum && key == "type") continue;
+        let skip = false;
+        for (const x of [p, t]) if (x.unspec !== undefined || x.required || x.default !== undefined) skip = true;
+        if (!skip) p.unspec = true;
+    }
+}
+
 // These functions are called by editors to expand out extend statements before doing anything else.
 // This streamlines the process of extending things without having to write a whole lot of extra code.
 function _expand(handled: Set<string>, id: string, sx: ISchema) {
@@ -114,11 +154,24 @@ function _expand(handled: Set<string>, id: string, sx: ISchema) {
         // Load superschemas
         const out: any = {};
         const props: any = {};
+        const enums: any[] = [];
+        const more: any = {};
+        const talias: any = {};
         for (const e of ext) {
             if ("props" in e) Object.assign(props, (e as any).props);
+            if (Array.isArray((e as any).enum)) {
+                for (const v of (e as any).enum) {
+                    if (!enums.some((x) => x === v)) enums.push(v);
+                }
+            }
+            if ((e as any).more) Object.assign(more, (e as any).more);
+            if ((e as any).talias) Object.assign(talias, (e as any).talias);
             Object.assign(out, e);
         }
         if (Object.keys(props).length > 0) out.props = props;
+        if (enums.length > 0) out.enum = enums;
+        if (Object.keys(more).length > 0) out.more = more;
+        if (Object.keys(talias).length > 0) out.talias = talias;
         delete out.extend;
 
         // Update schema in place with new schema (there's not really a better way of doing this)
@@ -144,6 +197,7 @@ function _expand(handled: Set<string>, id: string, sx: ISchema) {
     switch (s.type) {
         case "or":
             for (const ss of s.or) _expand(handled, tid, ss);
+            markUnspec(tid, s.shared);
             if (s.shared) for (const sv of Object.values(s.shared) as any) _expand(handled, tid, sv);
             break;
         case "list":
@@ -153,11 +207,13 @@ function _expand(handled: Set<string>, id: string, sx: ISchema) {
             for (const ss of s.vals) _expand(handled, tid, ss);
             break;
         case "object":
+            markUnspec(tid, s.props);
             if (s.props) for (const sv of Object.values(s.props) as any) _expand(handled, tid, sv);
             if (s.extra) _expand(handled, tid, s.extra);
             break;
         case "enum":
             if (s.more) Object.values(s.more).forEach(e => {
+                markUnspec(tid, e);
                 Object.values(e).forEach(x => {
                     _expand(handled, tid, x);
                 });
@@ -264,7 +320,7 @@ export function build(s: ISchema, id: string, show?: boolean, nopanel?: boolean)
         case "string":
             return t(`<${s.ext ? "textarea" : 'input type="text"'}
                 ${s.large ? " large" : ""}
-                ${s.default ? ` value="${escape(s.default)}"` : ''}
+                ${s.default ? (rules3(id) ? ` placeholder="${escape(s.default)}" data-d="${escape(s.default)}"` : ` value="${escape(s.default)}"`) : ''}
                 ${s.allow ? ` onkeydown='return /[${escape(regescape(s.allow))}]/.test(event.key)'` : ''}
                 onchange="
                     ${s.nonempty ? " if (!this.value.trim()) this.value = '" + escape(s.default) + "';" : ""}
@@ -279,7 +335,7 @@ export function build(s: ISchema, id: string, show?: boolean, nopanel?: boolean)
         case "number":
             return t(`<input title=""
                 type="number"
-                ${s.default ? ` value="${escape(s.default as any)}"` : ''}
+                ${rules3(id) ? (s.default !== undefined && s.default !== null ? ` placeholder="${escape(s.default as any)}" data-d="${escape(String(s.default))}"` : '') : (s.default ? ` value="${escape(s.default as any)}"` : '')}
                 onkeydown='return event.key != "+"'
                 onchange="
                     let v = this.value === '' ? NaN : parseFloat(this.value);
@@ -298,7 +354,7 @@ export function build(s: ISchema, id: string, show?: boolean, nopanel?: boolean)
         case "integer":
             return t(`<input title=""
                 type="number"
-                ${s.default ? ` value="${escape(s.default as any)}"` : ''}
+                ${rules3(id) ? (s.default !== undefined && s.default !== null ? ` placeholder="${escape(s.default as any)}" data-d="${escape(String(s.default))}"` : '') : (s.default ? ` value="${escape(s.default as any)}"` : '')}
                 onkeydown='return event.key != "+" && event.key != "."'
                 onchange="
                     let v = this.value === '' ? NaN : parseInt(this.value);
@@ -316,8 +372,8 @@ export function build(s: ISchema, id: string, show?: boolean, nopanel?: boolean)
         case "boolean":
             return t(`<input
                 type="checkbox"
-                ${s.default ? " checked" : ""}
-                onchange="JSONED.setData(this, this.checked, '${escape(id)}', ${s.default || s.default === false ? true : false})"
+                ${s.default && !rules3(id) ? " checked" : ""}${rules3(id) && s.default === true ? ' data-d="true"' : ""}
+                onchange="JSONED.setData(this, this.checked, '${escape(id)}', ${rules3(id) ? s.default === true : (s.default || s.default === false ? true : false)})"
             >`);
         case "const":
             return `<span>${escape(String(s.const))}</span>`;
@@ -331,10 +387,11 @@ export function build(s: ISchema, id: string, show?: boolean, nopanel?: boolean)
             </div>`);
 
         case "link":
-            return `<@${escape(s.id || id)}@${escape(s.link)}>`;
+            return `<@${escape(s.id || id)}@${escape(s.link)}${(s as any).unspec && (JSONED.schemas[s.id || id]?.rules ?? 0) >= 2 ? "!u" : ""}>`;
         case "enum": {
             let opt = false;
             let i = 0;
+            const dflt = enumDefault(s);
             const opts = [];
             for (const e of s.enum) {
                 const uval = String(e);
@@ -347,7 +404,7 @@ export function build(s: ISchema, id: string, show?: boolean, nopanel?: boolean)
                 } else {
                     // Regular Option
                     const val = escape(String(e));
-                    opts.push(`<option${i === s.default ? " selected" : ""} value="${typeof e}-${val}">${val}</option>`);
+                    opts.push(`<option${s.default !== undefined && i === dflt ? " selected" : ""} value="${typeof e}-${val}">${val}</option>`);
                     i++;
                 }
             }
@@ -359,7 +416,8 @@ export function build(s: ISchema, id: string, show?: boolean, nopanel?: boolean)
 
             if (s.unspec) opts.unshift('<option value="undefined-undefined">undefined</option>');
 
-            return t(`<select onchange="
+            const dd = rules3(id) && s.default !== undefined && !s.more && !s.required ? ` data-d="${escape(typeof s.enum.filter((v) => !(typeof v == "string" && v[0] == "$"))[dflt] + "-" + s.enum.filter((v) => !(typeof v == "string" && v[0] == "$"))[dflt])}"` : "";
+            return t(`<select${dd} onchange="
                 ${s.hooks?.includes("fix_cond") ? "JSONED.fixConditionFromType(this);" : ""}
                 ${s.hooks?.includes("fix_multiple") ? "if (this.value == 'string-origins:multiple') JSONED.changeToMultiple(this); else" : ""}
                 JSONED.setData(this, this.value, '${escape(id)}'${s.more ? `, ${n}` : ""});
@@ -435,7 +493,7 @@ export function build(s: ISchema, id: string, show?: boolean, nopanel?: boolean)
                         if (gap == "before" || gap == "both") html.push("<hr/>");
 
                         const large_lbl = type == "list" || type == "object" || type == "image" || type == "or" || (tvs.type == "string" && tvs.ext);
-                        html.push(`<div class='field${large_lbl ? " field-large" : ""}' jtype="${escape(type)}" jid="${escape(k)}">`);
+                        html.push(`<div class='field${large_lbl ? " field-large" : ""}' jtype="${escape(type)}" jid="${escape(k)}"${tvs.required === true ? " data-req" : ""}>`);
 
                         html.push(`<span>`);
                         if (href) html.push(`<a${desc ? ` title="${escape(desc)}"` : ""} target="_blank" rel="noopener noreferrer" href="${escape(href)}">${escape(title)}:</a>`);
