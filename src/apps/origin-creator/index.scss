@@ -185,15 +185,9 @@ button.normal {
 // .panel:not([mobile]), .panel-dark:not([mobile])
 //     display: inline-block
 
-.field[data-req=blank] {
-    flex-wrap: wrap;
-
-    &::after {
-        content: "Required";
-        flex-basis: 100%;
-        font-size: 0.8em;
-        color: #e57373;
-    }
+.field[data-req=blank] > span:first-child,
+.field[data-req=blank] > span:first-child * {
+    color: #e57373;
 }
 
 .field {

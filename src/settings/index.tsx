@@ -31,6 +31,7 @@ function row(label: string, desc: string, control: HTMLElement) {
     info.append(make("b", "", label), make("small", "", desc));
     el.append(info, control);
     root.appendChild(el);
+    return info;
 }
 
 function dropdown(options: [string, string][], selected: string, onchange: (value: string) => void) {
@@ -92,6 +93,7 @@ root.appendChild(make("p", "sintro", "Set a Keybind for micros or disable them."
 
 const macroSelects = new Map<string, HTMLSelectElement>();
 const macroMessage = make("div", "smessage");
+const keepLabels = new Map<string, HTMLInputElement>();
 
 for (const macro of MACROS) {
     const options: [string, string][] = [["0", "Disabled"]];
@@ -114,7 +116,19 @@ for (const macro of MACROS) {
         saveSettings(settings);
     });
     macroSelects.set(macro.id, select);
-    row(macro.label, macro.desc, select);
+    const info = row(macro.label, macro.desc, select);
+    const keepLabel = make("label", "skeep");
+    const keep = make("input") as HTMLInputElement;
+    keep.type = "checkbox";
+    keep.checked = !!settings.keep?.[macro.id];
+    keep.onchange = () => {
+        (settings.keep ??= {})[macro.id] = keep.checked;
+        if (!keep.checked && settings.macroOn) delete settings.macroOn[macro.id];
+        saveSettings(settings);
+    };
+    keepLabel.append(keep, " Stay on after reload");
+    keepLabels.set(macro.id, keep);
+    info.appendChild(keepLabel);
 }
 
 root.appendChild(macroMessage);
@@ -324,6 +338,7 @@ fileInput.onchange = async () => {
     creatorSelect.value = isCreator(settings.creator) ? settings.creator : "origins";
     formatSelect.value = String(isPackFormat(settings.defaultFormat) ? settings.defaultFormat : FALLBACK_FORMAT);
     for (const macro of MACROS) macroSelects.get(macro.id).value = String(macroNumber(settings.macros, macro.id));
+    for (const macro of MACROS) keepLabels.get(macro.id).checked = !!settings.keep?.[macro.id];
     applyAccent(settings.accent);
     reset();
     renderList();

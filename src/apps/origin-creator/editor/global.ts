@@ -6,6 +6,7 @@ import { updatePanels, findSchema, load } from "./load";
 import { OMap, set, get, del, has, simplify, keys } from "./wrapper";
 import { setShown } from "./truncate";
 import { omitDefaults } from "./defaults";
+import { planWrap } from "./wrap";
 
 import "./api";
 
@@ -111,7 +112,9 @@ export const JSONED = {
         }
 
         if (Array.isArray(d) && tval === undefined) tval = "";
+        const wrap = target.tagName == "SELECT" && y !== false && d && typeof d == "object" && !Array.isArray(d) ? planWrap(d, k, tval, (JSONED as any).mores?.[y], id) : null;
         set(d, k, tval);
+        wrap?.();
 
         if (target.tagName == "SELECT") {
             if (y !== false) {

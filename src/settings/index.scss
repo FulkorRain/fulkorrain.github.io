@@ -85,3 +85,16 @@
     opacity: 0.7;
     font-size: 0.8em;
 }
+
+.skeep {
+    display: block;
+    margin-top: 4px;
+    font-size: 0.8em;
+    opacity: 0.85;
+    cursor: pointer;
+
+    input {
+        vertical-align: middle;
+        margin-right: 4px;
+    }
+}

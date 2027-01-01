@@ -19,6 +19,8 @@ export type Settings = {
     creator?: Creator;
     defaultFormat?: number;
     macros?: Record<string, number>;
+    keep?: Record<string, boolean>;
+    macroOn?: Record<string, boolean>;
     helpers?: Record<string, CustomSection[]>;
 };
 
@@ -86,6 +88,16 @@ export function parseSettings(text: string): { settings: Settings; skipped: numb
         }
     }
 
+    for (const field of ["keep", "macroOn"] as const) {
+        const src = data[field];
+        if (src && typeof src == "object" && !Array.isArray(src)) {
+            for (const [id, v] of Object.entries<any>(src)) {
+                if (MACROS.some(m => m.id == id) && typeof v == "boolean") (settings[field] ??= {})[id] = v;
+                else skipped++;
+            }
+        }
+    }
+
     if (data.helpers && typeof data.helpers == "object" && !Array.isArray(data.helpers)) {
         for (const [key, list] of Object.entries<any>(data.helpers)) {
             if (!Array.isArray(list)) { skipped++; continue; }
@@ -114,6 +126,8 @@ export function mergeSettings(base: Settings, incoming: Settings): Settings {
     if (incoming.creator) out.creator = incoming.creator;
     if (incoming.defaultFormat) out.defaultFormat = incoming.defaultFormat;
     if (incoming.macros) out.macros = { ...(base.macros ?? {}), ...incoming.macros };
+    if (incoming.keep) out.keep = { ...(base.keep ?? {}), ...incoming.keep };
+    if (incoming.macroOn) out.macroOn = { ...(base.macroOn ?? {}), ...incoming.macroOn };
 
     for (const [key, list] of Object.entries(incoming.helpers ?? {})) {
         const merged = [...(out.helpers[key] ?? [])];

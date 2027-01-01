@@ -512,6 +512,8 @@ export function build(s: ISchema, id: string, show?: boolean, nopanel?: boolean)
                             if (depth >= MAX_MORE_DEPTH) throw Error(`Enums with "more" are nested more than ${MAX_MORE_DEPTH} deep (at "${k}")`);
 
                             const nn = n++;
+                            (JSONED as any).mores ??= {};
+                            (JSONED as any).mores[nn] = tvs.more;
 
                             Object.keys(tvs.more).forEach((e) => (s as any).ikeys.add(e));
                             Object.keys(tvs.more).forEach((e) => (s as any).more.add(e));

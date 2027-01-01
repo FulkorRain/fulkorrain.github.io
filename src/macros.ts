@@ -19,6 +19,12 @@ export const MACROS: MacroDef[] = [
         desc: " (Overgrown Schema): While on, values equal to the default are written to the file like before.",
         fallback: 0,
     },
+    {
+        id: "autowrap",
+        label: "Wrap on type switch",
+        desc: "While on, switching an action or condition to a wrapper type (delay, and, chance, etc) moves what you had into the wrapper.",
+        fallback: 0,
+    },
 ];
 
 export function macroNumber(macros: Record<string, number> | undefined, id: string): number {
